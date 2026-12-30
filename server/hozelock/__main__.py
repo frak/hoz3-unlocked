@@ -20,15 +20,19 @@ REFRESH_INTERVAL_S = 3600
 
 
 def schedules_from_config(cfg):
-    """Config's `schedules:`, or the older single `schedule:` wrapped as one."""
+    """Config's `schedules:`, or the older single `schedule:` wrapped as one.
+
+    `or []` rather than a default: `events:` with nothing after it is a present
+    key with a None value, which is how an emptied schedule gets hand-written.
+    """
     if cfg.get('schedules'):
         return [schedule.Schedule(name=s['name'],
                                   events=[schedule.Event(**e)
-                                          for e in s.get('events', [])])
+                                          for e in s.get('events') or []])
                 for s in cfg['schedules']]
     return [schedule.Schedule(name='Default',
                               events=[schedule.Event(**e)
-                                      for e in cfg.get('schedule', [])])]
+                                      for e in cfg.get('schedule') or []])]
 
 
 def load(path):

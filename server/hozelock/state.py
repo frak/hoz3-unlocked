@@ -163,13 +163,14 @@ class HubState:
         return self.week_origin(now)
 
     def _queue(self, command, name):
-        # One slot, last write wins. The hub may be offline for minutes, so an
-        # undelivered command being replaced is silent data loss unless said.
-        if self.pending and self.pending != command:
-            # "Unconfirmed", not "uncollected": the hub may have fetched the
-            # blob and declined to act, as it does when the flag has not changed.
-            log.warning('replacing an unconfirmed %s command with %s - the hub '
-                        'never acted on the first one',
+        # One slot, last write wins, so a command the hub never collected is
+        # silent data loss unless said. Confirmation lags collection by a poll,
+        # so judge on `held`: stopping a watering that is already running is
+        # ordinary use and warned about it for a while.
+        if (self.pending and self.pending != command
+                and self.generation_held != self.generation):
+            log.warning('replacing an uncollected %s command with %s - the hub '
+                        'never fetched the first one',
                         COMMAND_NAMES.get(self.pending, self.pending), name)
         self.pending = command
         self.bump()

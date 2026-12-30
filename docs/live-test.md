@@ -24,7 +24,9 @@ Two things to know before starting:
 Work through the steps in order. Each ends with something to check before moving on.
 
 Four things are unproven in software and only this run can settle them. Steps 10,
-11 and 12 were all confirmed against the hardware on 11 November 2026; the table
+11 and 12 were confirmed against the hardware on 11 November 2026 on the Pi rig,
+and again on 30 December in the deployed shape — container behind a reverse proxy,
+DNS override on the LAN, no in-path device ([server.md](server.md)). The table
 stands as what to check and what a failure would mean.
 
 | step | what it proves | what a failure means |

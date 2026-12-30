@@ -44,9 +44,7 @@ schedules:
       - at: sunset
         duration_min: 60
   - name: Winter
-    events:
-      - at: "10:00"
-        duration_min: 20
+    events: []        # nothing waters; the programme collapses to 00 00 00 cc
   - name: Away
     events: []
 

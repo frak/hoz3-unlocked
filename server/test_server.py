@@ -9,6 +9,9 @@ import threading
 import urllib.request
 from datetime import datetime
 
+import yaml
+
+from hozelock import __main__ as main_mod
 from hozelock import codec, schedule, server
 from hozelock import state as state_mod
 
@@ -136,6 +139,13 @@ def main():
         blob = codec.unwrap(urllib.request.urlopen(
             f'http://127.0.0.1:{PORT}/notify/{HUB}/tap/0/', timeout=5).read().decode('latin1'))
         ok &= check('disabling collapses the programme', blob[:4].hex(' '), '00 00 00 cc')
+
+        # An emptied schedule is hand-written two ways, and `events:` with
+        # nothing after it parses as None rather than [].
+        for text in ('events: []', 'events:'):
+            cfg = yaml.safe_load(f'schedules:\n  - name: Winter\n    {text}\n')
+            scheds = main_mod.schedules_from_config(cfg)
+            ok &= check(f'{text!r} gives an empty schedule', scheds[0].events, [])
         st.set_enabled(True)
 
         code = 0
@@ -147,6 +157,29 @@ def main():
 
         st.observe(codec.b64_decode('AgEIG-IAAgEQAAAAAgAAAAAIwAAAAAjA'))
         ok &= check('watering state parsed from a real request', st.watering, 'manual')
+
+        # Stopping a watering the hub has already collected is ordinary use;
+        # confirmation lags collection by a poll, so it must not warn.
+        import logging
+        records = []
+        handler = logging.Handler()
+        handler.emit = records.append
+        state_mod.log.addHandler(handler)
+        warnings = lambda: [r for r in records
+                            if r.levelno >= logging.WARNING]  # noqa: E731
+
+        st.pending = state_mod.CMD_NONE
+        st.water_now()
+        st.generation_held = st.generation       # the hub fetched it
+        st.stop_watering()
+        ok &= check('stop after a collected water does not warn', warnings(), [])
+
+        records.clear()
+        st.pending = state_mod.CMD_NONE
+        st.water_now()                           # held now lags the bump
+        st.stop_watering()
+        ok &= check('  but replacing an uncollected one does', len(warnings()), 1)
+        state_mod.log.removeHandler(handler)
 
         # A restart resets the generation, so a hub already holding that value
         # would never re-fetch and an edited config.yaml would not apply.

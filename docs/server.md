@@ -58,12 +58,12 @@ mapping from `compose.yaml` in favour of joining the proxy's network.
 
 Three things that will otherwise bite:
 
-- **No HTTP→HTTPS redirect for this host.** The hub will not follow a 301. In nginx,
-  give it a `server` block of its own with no `return 301`. In Caddy, write the scheme
-  explicitly — `http://hoz3.com { reverse_proxy hozelock:80 }` — rather than reaching
-  for the global `auto_https off`. In Traefik, leave the redirect middleware off this
-  router; if the redirect is set at the entrypoint it applies ahead of routers, so
-  verify rather than assume.
+- **No HTTP→HTTPS redirect for this host.** The hub will not follow a 301. In Caddy,
+  write the scheme explicitly: a bare `hoz3.com` turns on automatic HTTPS, which both
+  redirects the hub and tries to get a certificate for a domain you do not own. In
+  nginx, give it a `server` block with no `return 301`. In Traefik, leave the redirect
+  middleware off this router — if it is set on the entrypoint it applies ahead of
+  routers, so verify rather than assume.
 - **Restrict the route to LAN source addresses.** A proxy holding port 80 is often
   there for ACME HTTP-01, which means port 80 may be forwarded from the WAN — and
   `POST /api/water` has no authentication. The `Content-Type` requirement in
@@ -72,10 +72,36 @@ Three things that will otherwise bite:
   sentinel-framed and its base64 padding is load-bearing; chunking or compressing it
   breaks the hub.
 
+The deployed shape, with Caddy holding port 80 and the hozelock service in the same
+compose project:
+
+```caddyfile
+(lan_only) {
+	@external not remote_ip private_ranges
+	respond @external 403
+}
+
+http://hoz3.com {
+	import lan_only
+	reverse_proxy hozelock:80
+}
+```
+
+`private_ranges` is Caddy's shorthand for RFC1918 plus loopback, so this also admits
+other containers on the box — including anything that can reach `/api/water`. Caddy
+orders the terminating handlers (`respond`, `abort`, `error`) ahead of `reverse_proxy`,
+so the guard applies despite being written first; `route { }` makes that explicit if
+the ordering rules are not something you want to depend on.
+
 ```bash
 curl -si -H 'Host: hoz3.com' "http://<box>/notify/<hub_id>/" | head -1
 # want HTTP/1.1 200 OK, not 301
 ```
+
+Test the allowlist from a real LAN machine, not from the box: a request originating on
+the host can reach the proxy with a Docker gateway source address and be refused,
+which says nothing about the hub. Widening the allowlist to the bridge subnet is the
+wrong fix — if WAN traffic is ever SNAT'd it would land in the same range.
 
 Worth comparing a full response through the proxy against one from the container
 directly: `Content-Length` should survive, with no `Transfer-Encoding: chunked` and no

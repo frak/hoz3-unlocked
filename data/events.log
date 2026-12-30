@@ -46,3 +46,19 @@
 2026-11-11 21:08  resync bit cleared, ~70 min after the power cycle
 2026-11-11 21:10  Home Assistant: device present, entities live, last-contact
                   updating -> step 5
+
+2026-12-30 19:20  permanent deployment: container on the living-room box, no Pi
+                  -> hozelock service in the main compose project; Caddy already
+                     owns :80, so the hub is routed by Host: hoz3.com, and a
+                     dnsmasq container answers hoz3.com -> 192.168.1.6 while
+                     forwarding everything else. Router DHCP hands out .6 as DNS
+                  -> TZ=Europe/London in the container: the server works in naive
+                     local time, so UTC would have been invisible until March
+2026-12-30 20:46  hub power-cycled; held=0000 then settled on 08c3 within 15s
+                  -> cutover worked first time. Controller reacquired in under a
+                     minute, against the 10-27 min seen in August
+2026-12-30 20:49  manual water via POST /api/water: state=manual 16s later, tap
+                  audibly on, stop cut it short. Matches the Nov 11 timings
+2026-12-30 21:00  scheduled watering fired at 21:00 and closed on time
+                  -> the whole live-test runbook now passes in the deployed
+                     configuration, not just on the Pi rig
