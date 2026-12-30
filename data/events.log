@@ -62,3 +62,10 @@
 2026-12-30 21:00  scheduled watering fired at 21:00 and closed on time
                   -> the whole live-test runbook now passes in the deployed
                      configuration, not just on the Pi rig
+
+2026-12-30 21:45  checked the Hozelock app for a battery or signal reading: it
+                  shows neither
+                  -> so bytes 11-13 cannot be decoded for want of ground truth,
+                     not for want of the service. Closed, not deferred. A relay
+                     mode to capture the hub's bytes against the app was written
+                     and reverted once this was known

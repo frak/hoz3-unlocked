@@ -286,6 +286,9 @@ regenerated after April 2027 — the tests are worth more than usual for that re
   hour runs again; in spring the hour does not exist and it is skipped. Nothing
   outside 01:00-02:00 is affected.
 
-- **No battery or signal sensors.** Request bytes 11–13 are undecoded. Decoding them
-  needs the real service to compare against, so it must happen before April 2027 if
-  those readings matter.
+- **No battery or signal sensors.** Request bytes 11–13 report whether the controller
+  is in contact (exposed as `controller_seen`), but their values are not decoded:
+  bytes 11 and 12 look like `0x80 | payload`, byte 13 fluctuates 0–6. There is no
+  ground truth to decode them against — the app shows no battery or signal reading
+  (checked 30 Dec 2026) — so treat this as closed rather than pending. A flat field
+  already gives the actionable signal: the controller has stopped talking.

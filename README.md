@@ -96,8 +96,17 @@ it the most valuable thing in this repo.
 
 ## What is still unknown
 
-- **The programme epoch** — inferred from the captures, not proven.
-- **Battery and signal** — request bytes 11–13 are undecoded, so those sensors are
-  not available. Decoding them needs the real service for comparison.
+- **What request bytes 11–13 measure.** They are known to report whether the tap
+  controller is in radio contact — flat `xx 00 00` when it is not, and no watering
+  in the corpus ever happened on a flat field — which is enough for the
+  `controller_seen` attribute. Their *values* are not decoded. Bytes 11 and 12 look
+  like `0x80 | payload` (payloads 19–24 and 2–6), byte 13 fluctuates 0–6 with no
+  flag bit, and all three move on a ~45-second timescale. **This is unlikely ever to
+  be resolved**: pinning the values to anything needs ground truth to compare
+  against, and the Hozelock app displays no battery or signal reading at all
+  (checked 30 Dec 2026). The service dying in April 2027 is not the obstacle — the
+  obstacle is that nothing anywhere states what these bytes should say.
 
-See `docs/protocol.md` for the evidence behind each.
+The programme epoch was inferred rather than proven until 11 November 2026, when a
+21:05 event watered at 21:05; confirmed again on 30 December in the deployed
+configuration. See `docs/protocol.md` for the evidence behind each.
