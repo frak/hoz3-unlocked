@@ -108,8 +108,7 @@ def main():
         if codec.schedule_checksum(blob) is None:
             nock += 1
     # 35 bytes for the week around midsummer, when the sunrise-to-sunset gap
-    # needs a continuation byte. Against a 211-byte budget that is free; the
-    # clamp that used to keep this at a flat 32 cost 445 min/day of drift.
+    # needs a continuation byte -- free against a 211-byte budget.
     ok &= check('a year of solar programmes stays inside the payload budget',
                 (sorted(ends), max(ends) <= codec.SCHEDULE_LEN - 7),
                 ([32, 35], True))
@@ -118,9 +117,8 @@ def main():
 
     print()
     print('  -- the encoded programme fires when the schedule says --')
-    # A once-daily schedule needs 288-unit gaps. Clamping them to 199 used to
-    # drag each event 445 minutes earlier than the last, so the hub watered at
-    # 15:05 for a 20:45 event; the captured programmes go up to 1547 units.
+    # A once-daily schedule needs 288-unit gaps; clamping to 199 dragged each
+    # event 445 min earlier, so a 20:45 event watered at 15:05.
     for events in ([schedule.Event('20:45', 3)],
                    [schedule.Event('06:00', 30), schedule.Event('21:00', 45)],
                    [schedule.Event('09:00', 5), schedule.Event('09:30', 5)]):

@@ -2,9 +2,8 @@
 
     uv run python -m hozelock.programme config.yaml
 
-`next_watering` resolves the schedule directly and never consults the encoded
-blob, so it cannot see an encoding fault -- it reported 20:45 while the hub held
-a programme that said 15:05. This decodes the chain itself.
+`next_watering` resolves the schedule rather than the encoded blob, so it cannot
+see an encoding fault: it read 20:45 while the hub held 15:05.
 """
 import sys
 from datetime import timedelta
@@ -38,9 +37,8 @@ def main(argv=None):
     print()
     worst = 0
     for when, duration in firings(st):
-        # Gaps are whole 5-minute units and each one rounds independently, so an
-        # event can sit a unit plus a rounding minute from the time asked for.
-        # Beyond that, the encoding has moved it.
+        # Gaps round independently to 5-minute units, so an event can sit a
+        # unit plus a minute out. Beyond that, the encoding moved it.
         off = min((abs((when - w).total_seconds()) / 60 for w in intended),
                   default=None)
         worst = max(worst, off or 0)

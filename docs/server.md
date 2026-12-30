@@ -19,8 +19,8 @@ cp config.example.yaml config.yaml   # then edit it
 docker compose up -d                 # serves port 80
 ```
 
-Then point `hoz3.com` at it with a DNS override on the router. The hub resolves via
-the DHCP-supplied resolver, so nothing else is needed.
+Then point `hoz3.com` at it with a DNS override (below). The hub resolves through the
+DHCP-supplied resolver, so no NAT interception and no in-path device is needed.
 
 Locally, without a container:
 
@@ -31,6 +31,85 @@ uv run hozelock-server config.yaml
 ```
 
 Python 3.14, dependencies managed by `uv` via `pyproject.toml`.
+
+### Timezone
+
+`compose.yaml` sets `TZ=Europe/London`, and it has to match `site.timezone`. The server
+works in **naive local time** throughout — `week_origin()`, `clock()` and
+`schedule.resolve()` all use `datetime.now()` — so an unset `TZ` means the container
+computes in UTC. That is invisible through a British winter and then moves every
+watering an hour at the DST change. Check the zone itself rather than the clock, since
+a wall-clock comparison cannot fail while GMT and UTC agree:
+
+```bash
+docker compose run --rm hozelock python -c "import time; print(time.tzname)"
+# ('GMT', 'BST') is right; ('UTC', 'UTC') means TZ did not take
+```
+
+The host needs working NTP for the same reason: the server is the hub's only clock, so
+host drift becomes watering drift.
+
+### Deploying behind a reverse proxy
+
+The hub hardcodes `hoz3.com:80`, so whatever address `hoz3.com` resolves to must answer
+on port 80. If something else already owns 80, route by `Host` — the hub sends
+`HTTP/1.1` with `Host: hoz3.com` ([protocol.md](protocol.md)) — and drop the `ports`
+mapping from `compose.yaml` in favour of joining the proxy's network.
+
+Three things that will otherwise bite:
+
+- **No HTTP→HTTPS redirect for this host.** The hub will not follow a 301. In nginx,
+  give it a `server` block of its own with no `return 301`. In Caddy, write the scheme
+  explicitly — `http://hoz3.com { reverse_proxy hozelock:80 }` — rather than reaching
+  for the global `auto_https off`. In Traefik, leave the redirect middleware off this
+  router; if the redirect is set at the entrypoint it applies ahead of routers, so
+  verify rather than assume.
+- **Restrict the route to LAN source addresses.** A proxy holding port 80 is often
+  there for ACME HTTP-01, which means port 80 may be forwarded from the WAN — and
+  `POST /api/water` has no authentication. The `Content-Type` requirement in
+  [api.md](api.md) is a CSRF defence against browsers and stops `curl` not at all.
+- **Nothing may touch the body or re-encode the query.** The response is
+  sentinel-framed and its base64 padding is load-bearing; chunking or compressing it
+  breaks the hub.
+
+```bash
+curl -si -H 'Host: hoz3.com' "http://<box>/notify/<hub_id>/" | head -1
+# want HTTP/1.1 200 OK, not 301
+```
+
+Worth comparing a full response through the proxy against one from the container
+directly: `Content-Length` should survive, with no `Transfer-Encoding: chunked` and no
+`Content-Encoding`. The server reports `Server: Apache` deliberately; most proxies
+replace that, and the hub only scans for the `#!hb=` sentinel, so it is very likely
+harmless — but it is an untested difference from what the hub saw from the real
+service.
+
+Anything calling the JSON API through such a proxy needs the `Host` header too
+(`curl -H 'Host: hoz3.com' ...`), or should address the container directly.
+
+### DNS
+
+A host override on the router is enough and keeps the box out of the path for all
+other DNS — look for "Local DNS", "DNS host names" or "static DNS", and point
+`hoz3.com` at the box. Failing that, run dnsmasq alongside the server with
+`address=/hoz3.com/<box>` plus an upstream `server=`, and set the router's
+DHCP-advertised DNS to the box; the trade is that the box becomes the LAN's resolver.
+
+```bash
+dig +short hoz3.com         # the box
+dig AAAA +short hoz3.com    # empty, or IPv6 gives the hub a route to the real service
+dig +short example.com      # unchanged
+```
+
+Flush the router's DNS cache before power-cycling the hub, or it may hand out a cached
+answer for the real service.
+
+### What persists
+
+**`config.yaml` only.** `HubState` keeps the active schedule, the enable switch and the
+rest in memory, so anything changed through Home Assistant or the JSON API is undone by
+a restart. That is deliberate — the hub is driven from a file under version control —
+but it means a box reboot silently reverts a change made from the dashboard.
 
 ## Layout
 

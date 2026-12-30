@@ -2,7 +2,23 @@ services:
   hozelock:
     build: .
     restart: unless-stopped
-    ports:
-      - "80:80"
+    environment:
+      # Must match site.timezone. The server works in naive local time, so UTC
+      # looks right all winter and then shifts every watering in spring.
+      - TZ=Europe/London
     volumes:
       - ./config.yaml:/config/config.yaml:ro
+
+    # The hub hardcodes hoz3.com:80. Publishing it is the simple case; behind a
+    # proxy that owns 80, swap this for the networks block (docs/server.md).
+    ports:
+      - "80:80"
+
+    # networks:
+    #   - default      # a mosquitto service in this same project
+    #   - proxy
+
+# networks:
+#   proxy:
+#     external: true
+#     name: <the network your reverse proxy is on>

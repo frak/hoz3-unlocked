@@ -60,10 +60,9 @@ def handle(state, method, path, content_type=None, body=b''):
     route = path[len(PREFIX):].rstrip('/')
 
     if method in MUTATING:
-        # A cross-origin form POST is a "simple request" -- delivered, and acted
-        # on, even though the browser cannot read the reply. Demanding JSON
-        # forces a preflight that no route answers. This is the CSRF defence,
-        # not fussiness.
+        # A cross-origin form POST is delivered and acted on even though the
+        # browser cannot read the reply; demanding JSON forces a preflight that
+        # no route answers. CSRF defence, not fussiness.
         if (content_type or '').split(';')[0].strip().lower() != JSON_TYPE:
             return 415, {'error': f'{method} requires Content-Type: {JSON_TYPE}'}
         try:

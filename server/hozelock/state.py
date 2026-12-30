@@ -11,11 +11,9 @@ from . import codec, checksums, heartbeat_checksum, schedule
 
 log = logging.getLogger('hozelock.state')
 
-# The clock is a position within a 7-day week, 0..10079, not a free-running
-# counter -- the capture contains the wrap (10078 -> 14). A programme is always
-# 2016 units = 10080 minutes = exactly one clock week, and its lead gap is the
-# offset from minute zero. Both must share this origin or the hub rejects the
-# programme.
+# A position within a 7-day week, 0..10079, not a free-running counter -- the
+# capture contains the wrap (10078 -> 14). A programme spans exactly one clock
+# week, so it and the clock must share this origin or the hub rejects it.
 CLOCK_WEEK_MINUTES = 7 * 24 * 60
 
 # Hozelock's week began Saturday 22:55 local. The value is arbitrary so long as
@@ -29,17 +27,14 @@ CMD_WATER = 1
 CMD_STOP = 2
 COMMAND_NAMES = {CMD_WATER: 'water', CMD_STOP: 'stop'}
 
-# Response byte 5 tells the hub whether demo mode is on: 0x10 switches the
-# controller to a 1-minute radio poll and the hub to ~7-second heartbeats,
-# against ~16 minutes and 20 minutes normally. The cloud drives this on every
-# heartbeat, so the app's setting is overridden the moment we take over.
+# Response byte 5: 0x10 puts the controller on a 1-minute poll and the hub on
+# ~7s heartbeats, against ~20 and ~16 minutes. Asserted on every heartbeat, so
+# it overrides the app and never expires -- it will flatten the batteries.
 FLAG_NORMAL = 0x00
 FLAG_DEMO = 0x10
 
-# The hub acts when the generation *changes*, not when it grows (the old table
-# cycled it non-monotonically and the hub fetched fine), so capping it is free.
-# 0x1fff keeps every served heartbeat checksum inside the live-validated range,
-# never in the unproven high-byte8 extrapolation.
+# The hub acts when the generation *changes*, not when it grows, so capping is
+# free. 0x1fff keeps every heartbeat checksum inside the live-validated range.
 GENERATION_MAX = 0x1fff
 
 
@@ -86,9 +81,8 @@ class HubState:
         self.resyncing = False
         self.generation_held = None
         self.generation_confirmed = None
-        # Bytes 11-13 of the request. Flat (xx 00 00) in every captured sample
-        # where nothing was watering; fluctuating in all 33 that did water. So
-        # it reads as whether the tap controller is in radio contact.
+        # Bytes 11-13: flat (xx 00 00) in all 287 idle samples, fluctuating in
+        # all 33 that watered. Reads as "controller in radio contact".
         self.link = None
         self._warned_checksum = False
         self._greeted = False
@@ -109,9 +103,8 @@ class HubState:
     def unservable(self):
         """-> a reason string if the active schedule cannot be encoded.
 
-        schedule_blob() is on the hub's fetch path, where there is nothing left
-        to do about a programme that will not encode, so startup trial-builds one
-        while someone is still watching the log.
+        schedule_blob() is on the hub's fetch path, where nothing can be done
+        about it, so startup trial-builds one while the log is being watched.
         """
         try:
             now = datetime.now()
@@ -173,9 +166,8 @@ class HubState:
         # One slot, last write wins. The hub may be offline for minutes, so an
         # undelivered command being replaced is silent data loss unless said.
         if self.pending and self.pending != command:
-            # "Unconfirmed", not "uncollected": the hub may well have fetched the
-            # blob and declined to act, which is what it does when the flag has
-            # not changed.
+            # "Unconfirmed", not "uncollected": the hub may have fetched the
+            # blob and declined to act, as it does when the flag has not changed.
             log.warning('replacing an unconfirmed %s command with %s - the hub '
                         'never acted on the first one',
                         COMMAND_NAMES.get(self.pending, self.pending), name)
@@ -203,10 +195,9 @@ class HubState:
         self.link = fields['link']
         if not self._greeted:
             self._greeted = True
-            # A restart resets the generation to the same starting value, so a
-            # hub already holding it sees no change and keeps serving the
-            # programme from before -- an edited config.yaml would silently not
-            # apply. One bump on first contact makes "edit and restart" work.
+            # A restart resets the generation, so a hub already holding it sees
+            # no change and keeps the programme from before -- an edited
+            # config.yaml would silently not apply.
             if self.generation_held == self.generation:
                 log.info('hub already holds %04x, so bumping to make it collect '
                          'this build', self.generation)
@@ -214,10 +205,9 @@ class HubState:
         # The hub only echoes a command once it has acted on it.
         if self.pending and self.generation_confirmed == self.generation:
             self.pending = CMD_NONE
-            # It acts on the flag field *changing*, so leaving the flag set in
-            # the programme it holds makes an identical next command a no-op --
-            # observed live on 11 Nov 2026: water, then water again, did nothing
-            # until a stop in between. Re-serve a cleared programme at once.
+            # It acts on the flag *changing*, so a flag left set makes an
+            # identical next command a no-op (seen 11 Nov 2026: water, water,
+            # nothing until a stop in between).
             self.bump()
         self._notify()
         return fields

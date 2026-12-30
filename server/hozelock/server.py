@@ -17,13 +17,9 @@ HEARTBEAT_PATH = re.compile(r'^/notify/([^/]+)/$')
 TAP_PATH = re.compile(r'^/notify/([^/]+)/tap/(\d+)/$')
 
 
-# Reproduced from the capture, and inert for us: the hub is not a browser.
-#
-# The real service also sent Access-Control-* on every response. We do not: the
-# hub was served without them on 1 Sep 2026 and behaved identically (fetched
-# tap/0, settled `held` on our generation), so it does not read them -- and
-# `Allow-Origin: *` with `Allow-Methods: POST` in front of the control API is
-# exactly what would let a website you visit drive your tap. See protocol.md.
+# Reproduced from the capture; inert for us, since the hub is not a browser. The
+# real service's Access-Control-* headers are deliberately absent: the hub
+# ignored their removal (1 Sep 2026), and `Allow-Origin: *` would expose the tap.
 HSTS_HEADER = ('Strict-Transport-Security', 'max-age=63072000; includeSubDomains')
 
 

@@ -14,10 +14,9 @@ log = logging.getLogger('hozelock.mqtt')
 
 DISCOVERY_PREFIX = 'homeassistant'
 
-# Entities from the editable-schedule bridge (tag `ha-controls`). Discovery
-# configs are retained, so without clearing them they would hang around in HA
-# forever as unavailable entities. Slots auto-sized there, so twelve covers any
-# schedule anyone plausibly ran.
+# Entities from the editable bridge (tag `ha-controls`). Retained discovery
+# configs linger in HA as unavailable entities unless explicitly emptied;
+# twelve covers every slot count that bridge auto-sized to.
 RETIRED = [
     ('select', 'active_schedule'),
     ('sensor', 'schedule_detail'),
@@ -145,9 +144,8 @@ class Bridge:
         s = self.state
         nxt = s.next_watering()
         self.client.publish(f'{self.base}/active_schedule', s.active_schedule)
-        # The resync bit rides alongside the watering bit, so this must test the
-        # decoded state and not "anything that is not idle" -- that put a false
-        # watering in HA's history for every reacquisition.
+        # Must test the decoded state, not "anything but idle": the resync bit
+        # rides alongside, and logged a false watering on every reacquisition.
         self.client.publish(f'{self.base}/watering', 'ON' if s.is_watering else 'OFF')
         self.client.publish(f'{self.base}/attributes', json.dumps({
             'trigger': s.watering,

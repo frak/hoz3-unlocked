@@ -31,9 +31,8 @@ T1 = [0x6e3c, 0xb751, 0x9166, 0x38d4, 0x17c8, 0xc487, 0x8d08, 0xd535]
 # padding/terminator bytes, which never vary in a well-formed programme.
 BASE = 0xc3dc
 
-# The hash runs from byte 1 (byte 0 is the constant lead 0x00) through the last
-# byte that can vary -- the command flags at 212-213. Bytes past that are always
-# zero and contribute nothing.
+# Byte 1 (byte 0 is the constant 0x00 lead) to the last byte that can vary, the
+# command flags at 212-213. Past that is always zero.
 FIRST_POS = 1
 LAST_POS = 213
 

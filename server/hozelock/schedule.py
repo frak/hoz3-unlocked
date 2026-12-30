@@ -83,11 +83,9 @@ def build(events, site, epoch):
     The final gap is closed against epoch + 7 days so the chain totals
     CYCLE_UNITS, which is the invariant the hub's programme always satisfied.
 
-    Gaps are emitted at their true length however long they are. An earlier
-    version clamped them to 199 units to avoid continuation bytes, which dragged
-    every event after the first one earlier -- a once-daily schedule needs
-    288-unit gaps, so it lost 445 minutes per day, cascading. The captured
-    programmes carry gaps up to 1547 units, so the clamp was never warranted.
+    Gaps are emitted at their true length. Clamping them to avoid continuation
+    bytes drags every later event earlier -- a once-daily schedule lost 445
+    min/day -- and the captured programmes reach 1547 units anyway.
     """
     firings = [f for f in resolve(events, site, epoch) if f[0] >= epoch]
     horizon_end = epoch + timedelta(days=HORIZON_DAYS)

@@ -22,10 +22,8 @@ CONT_C9 = 0xc9
 CONT_C9_VALUE = 200
 CONT_FF_VALUE = 255
 
-# Offsets 7-8. Byte 7 is a bitfield, byte 8 says what started the watering.
-# Solved live on 11 Nov 2026: a manual run begun while the hub was resynchronising
-# with its controller reported 03 10, i.e. both bits of byte 7 at once. The old
-# lookup table treated each pair as an opaque state and could not express that.
+# Offsets 7-8: byte 7 a bitfield, byte 8 the trigger. 03 10 -- watering while
+# resyncing -- was seen live 11 Nov 2026; a pair-lookup table cannot express it.
 WATERING_BIT = 0x01
 RESYNC_BIT = 0x02           # controller back in radio contact, not yet in step
 STATE_BITS = WATERING_BIT | RESYNC_BIT
@@ -48,9 +46,8 @@ def b64_decode(s):
 
 
 def b64_encode(b):
-    # Padding must be kept: the hub's decoder needs it. A 24-byte heartbeat
-    # needs none, but a 218-byte programme does, and without it the hub silently
-    # refuses the programme and re-fetches forever.
+    # Padding must be kept: a 218-byte programme needs one '=', and without it
+    # the hub silently refuses it and re-fetches forever.
     return base64.urlsafe_b64encode(b).decode()
 
 
@@ -79,9 +76,8 @@ def encode_gap(units):
     out = bytearray()
     use_c9 = True
     while units >= CONT_C9_VALUE:
-        # 0xff carries 255, so it cannot take a remainder of 200..254 -- fall
-        # back to 0xc9 rather than underflowing. Only reachable for gaps that
-        # captured programmes never contained, such as a multi-day pause.
+        # 0xff carries 255, so a 200..254 remainder must fall back to 0xc9
+        # rather than underflow. No captured programme reached this.
         if use_c9 or units < CONT_FF_VALUE:
             out.append(CONT_C9)
             units -= CONT_C9_VALUE
